@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Testes Doguito</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #1e1e1e; color: #d4d4d4; padding: 30px; }
+        h1 { color: #ff7b54; }
+        ul { list-style: none; padding: 0; }
+        li { padding: 8px; margin-bottom: 5px; border-radius: 4px; background: #2d2d2d; }
+        .pass { border-left: 5px solid #4caf50; }
+        .fail { border-left: 5px solid #f44336; color: #ff8a80; }
+        
+        /* Esconde a interface do app original durante os testes, mantendo apenas o DOM para o JS ler */
+        #dom-simulado { display: none; }
+    </style>
+</head>
+<body>
+
+    <h1>Execução dos Testes - Doguito</h1>
+    <ul id="resultados"></ul>
+
+    <div id="dom-simulado">
+        <input id="clienteNome"><input id="clienteEmail"><input type="checkbox" id="clienteVip">
+        <ul id="listaClientes"></ul>
+        
+        <input id="petNome"><input id="petTipo"><input id="petIdade">
+        <ul id="listaPets"></ul>
+        
+        <input id="produtoNome"><input id="produtoPreco">
+        <ul id="listaProdutos"></ul>
+        <select id="produtoSelect"></select>
+        
+        <ul id="listaCarrinho"></ul>
+        <span id="total">0</span>
+    </div>
+
+    <script src="app.js"></script>
+
+    <script>
+        const painelResultados = document.getElementById('resultados');
+        
+        // Mock do Alert: Impede que a tela trave e guarda a última mensagem para o teste validar
+        let ultimoAlert = "";
+        window.alert = function(msg) { ultimoAlert = msg; };
+
+        // Micro-framework de testes
+        function expect(valorAtual) {
+            return {
+                toBe: (valorEsperado) => { 
+                    if (valorAtual !== valorEsperado) throw new Error(`Esperava '${valorEsperado}', mas recebeu '${valorAtual}'`); 
+                },
+                toBeGreaterThan: (valorEsperado) => { 
+                    if (valorAtual <= valorEsperado) throw new Error(`Esperava algo maior que ${valorEsperado}, mas recebeu ${valorAtual}`); 
+                },
+                toContain: (valorEsperado) => {
+                    if (!valorAtual.includes(valorEsperado)) throw new Error(`Esperava conter '${valorEsperado}'`);
+                }
+            }
+        }
+
+        function test(descricao, funcaoDeTeste) {
+            // Limpa os dados do app.js antes de CADA teste para um não interferir no outro
+            clientes.length = 0;
+            pets.length = 0;
+            produtos.length = 0;
+            carrinho.length = 0;
+            ultimoAlert = "";
+
+            try {
+                funcaoDeTeste();
+                painelResultados.innerHTML += `<li class="pass">✅ ${descricao}</li>`;
+            } catch (erro) {
+                painelResultados.innerHTML += `<li class="fail">❌ ${descricao}<br><small>Erro: ${erro.message}</small></li>`;
+            }
+        }
+
+        // ================= CONJUNTO DE TESTES =================
+
+        test('1. Deve permitir criar cliente com nome válido', () => {
+            document.getElementById('clienteNome').value = 'João';
+            document.getElementById('clienteEmail').value = 'joao@email.com';
+            criarCliente();
+            expect(clientes.length).toBe(1);
+            expect(clientes[0].nome).toBe('João');
+        });
+
+        test('2. Não deve permitir cliente com nome vazio', () => {
+            document.getElementById('clienteNome').value = '';
+            document.getElementById('clienteEmail').value = 'joao@email.com';
+            criarCliente();
+            expect(ultimoAlert).toBe("Nome inválido");
+            expect(clientes.length).toBe(0);
+        });
+
+        test('3. Deve permitir cadastrar cliente com email válido', () => {
+            document.getElementById('clienteNome').value = 'Maria';
+            document.getElementById('clienteEmail').value = 'maria@email.com';
+            criarCliente();
+            expect(clientes[0].email).toBe('maria@email.com');
+        });
+
+        test('4. Não deve permitir email inválido', () => {
+            document.getElementById('clienteNome').value = 'Carlos';
+            document.getElementById('clienteEmail').value = 'carlosemail.com';
+            criarCliente();
+            expect(ultimoAlert).toBe("Email inválido");
+        });
+
+        test('5. Deve permitir marcar cliente como VIP', () => {
+            document.getElementById('clienteNome').value = 'Ana';
+            document.getElementById('clienteEmail').value = 'ana@email.com';
+            document.getElementById('clienteVip').checked = true;
+            criarCliente();
+            expect(clientes[0].vip).toBe(true);
+        });
+
+        test('6. Deve permitir cadastrar um pet', () => {
+            document.getElementById('petNome').value = 'Rex';
+            document.getElementById('petTipo').value = 'Cachorro';
+            document.getElementById('petIdade').value = '3';
+            cadastrarPet();
+            expect(pets.length).toBe(1);
+        });
+
+        test('7. Pet deve possuir nome obrigatório', () => {
+            document.getElementById('petNome').value = '';
+            cadastrarPet();
+            expect(ultimoAlert).toBe("Pet precisa de nome");
+        });
+
+        test('8. Pet deve possuir tipo (cachorro, gato, etc)', () => {
+            document.getElementById('petNome').value = 'Mimi';
+            document.getElementById('petTipo').value = 'Gato';
+            cadastrarPet();
+            expect(pets[0].tipo).toBe('Gato');
+        });
+
+        test('9. Pet deve possuir idade válida (número)', () => {
+            document.getElementById('petNome').value = 'Thor';
+            document.getElementById('petIdade').value = '5';
+            cadastrarPet();
+            expect(typeof pets[0].idade).toBe('number');
+            expect(pets[0].idade).toBe(5);
+        });
+
+        test('10. Deve permitir criar produto com nome', () => {
+            document.getElementById('produtoNome').value = 'Ração';
+            document.getElementById('produtoPreco').value = '50';
+            criarProduto();
+            expect(produtos[0].nome).toBe('Ração');
+        });
+
+        test('11. Produto deve possuir preço maior que zero', () => {
+            document.getElementById('produtoNome').value = 'Osso';
+            document.getElementById('produtoPreco').value = '10.50';
+            criarProduto();
+            expect(produtos[0].preco).toBeGreaterThan(0);
+        });
+
+        test('12. Produto não pode possuir preço negativo', () => {
+            document.getElementById('produtoNome').value = 'Brinquedo';
+            document.getElementById('produtoPreco').value = '-5';
+            criarProduto();
+            expect(ultimoAlert).toBe("Preço inválido");
+        });
+
+        test('13. Produto deve aparecer na lista de produtos cadastrados', () => {
+            document.getElementById('produtoNome').value = 'Shampoo';
+            document.getElementById('produtoPreco').value = '25';
+            criarProduto();
+            const htmlDaLista = document.getElementById('listaProdutos').innerHTML;
+            expect(htmlDaLista).toContain('Shampoo - R$ 25');
+        });
+
+        test('14. Deve permitir adicionar produto ao carrinho', () => {
+            produtos.push({ nome: 'Ração', preco: 40 });
+            document.getElementById('produtoSelect').innerHTML = `<option value="0">Ração</option>`;
+            document.getElementById('produtoSelect').value = '0';
+            adicionarCarrinho();
+            expect(carrinho.length).toBe(1);
+        });
+
+        test('15. Deve permitir remover produto do carrinho', () => {
+            carrinho.push({ nome: 'Ração', preco: 40 });
+            removerCarrinho();
+            expect(carrinho.length).toBe(0);
+        });
+
+        test('16. Carrinho deve listar todos os produtos adicionados', () => {
+            produtos.push({ nome: 'Ração', preco: 40 }, { nome: 'Coleira', preco: 20 });
+            document.getElementById('produtoSelect').innerHTML = `<option value="0">Ração</option><option value="1">Coleira</option>`;
+            
+            document.getElementById('produtoSelect').value = '0';
+            adicionarCarrinho();
+            document.getElementById('produtoSelect').value = '1';
+            adicionarCarrinho();
+            
+            const htmlCarrinho = document.getElementById('listaCarrinho').innerHTML;
+            expect(htmlCarrinho).toContain('Ração');
+            expect(htmlCarrinho).toContain('Coleira');
+        });
+
+        test('17. Carrinho deve calcular o valor total da compra', () => {
+            carrinho.push({ nome: 'Coleira', preco: 20 }, { nome: 'Shampoo', preco: 30 });
+            const total = calcularTotal();
+            expect(total).toBe("50.00");
+        });
+
+        test('18. Compra acima de R$100 deve aplicar desconto de 10%', () => {
+            carrinho.push({ nome: 'Casinha', preco: 150 });
+            const total = calcularTotal();
+            expect(total).toBe("135.00"); 
+        });
+
+        test('19. Cliente VIP deve receber desconto de 15%', () => {
+            clientes.push({ nome: 'Ana', vip: true });
+            carrinho.push({ nome: 'Banho', preco: 100 });
+            // Este teste vai falhar até você implementar a regra VIP no app.js
+            const total = calcularTotal(); 
+            expect(total).toBe("85.00"); 
+        });
+
+        test('20. Carrinho não deve aceitar produto com preço igual a zero', () => {
+            produtos.push({ nome: 'Amostra Grátis', preco: 0 });
+            document.getElementById('produtoSelect').innerHTML = `<option value="0">Amostra</option>`;
+            document.getElementById('produtoSelect').value = '0';
+            // Este teste vai falhar até você adicionar a trava de preço 0 no app.js
+            adicionarCarrinho();
+            expect(carrinho.length).toBe(0);
+        });
+
+    </script>
+</body>
+</html>
